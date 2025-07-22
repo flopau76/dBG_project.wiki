@@ -1,0 +1,77 @@
+\documentclass[varwidth=30cm, border=2pt]{standalone}
+\usepackage{tikz}
+\usepackage{tikz-qtree}
+\usetikzlibrary{arrows, positioning, shapes, decorations.pathreplacing}
+\begin{document}
+
+\begin{varwidth}[t][][t]{\linewidth}
+  \raggedleft
+  \setlength{\tabcolsep}{0pt}
+  \begin{tabular}[t]{ll}
+    \textbf{Dataset:} & \\
+    haplo 1: ATGG~T & CCT \\
+    haplo 2: \hphantom{A}TGGAA & CCTAG
+  \end{tabular}
+\end{varwidth}
+\hspace{1cm}
+\begin{varwidth}[t][][t]{\linewidth} % Second minipage with automatic width
+\textbf{De Bruijn graph:} \\
+\begin{tikzpicture}[scale=1.5]
+  \tikzset{every node/.style={rectangle, minimum width=1.2cm, minimum height=1cm, align=center, font=\small}}
+
+  \def\h{0.4}
+  \def\w{0.5}
+
+    \node (N0) at (-4*\w, -1*\h) {ATG};
+    \node (N1) at (-2*\w, -1*\h) {TGG};
+    
+    % First row of nodes
+    \node (N2) at (0*\w, 0) {GGT};
+    \node (N3) at (3*\w, 0) {GTC};
+    \node (N4) at (6*\w, 0) {TCC};
+
+    % Second row of nodes
+    \node (M1) at (0*\w, -2*\h) {GGA};
+    \node (M2) at (2*\w, -2*\h) {GAA};
+    \node (M3) at (4*\w, -2*\h) {AAC};
+    \node (M4) at (6*\w, -2*\h) {ACC};
+
+    \node (M5) at (8*\w, -1*\h) {CCT};
+    \node (M6) at (10*\w, -1*\h) {CTA};
+    \node (M7) at (12*\w, -1*\h) {TAG};
+
+    % Edges between nodes
+    \foreach \i in {0,...,3} {
+        \pgfmathtruncatemacro{\j}{int(\i+1)}
+        \draw[->] (N\i) -- (N\j);
+    }
+
+    \foreach \i in {1,...,6} {
+        \pgfmathtruncatemacro{\j}{int(\i+1)}
+        \draw[->] (M\i) -- (M\j);
+    }
+
+    \draw[->] (N1) -- (M1);
+    \draw[->] (N4) -- (M5);
+
+  % Horizontal bars and numbers for groups
+  % Group 1: N0, N1
+  \draw[thick] (-4*\w,-1*\h-0.2) -- (-2*\w,-1*\h-0.2);
+  \node at (-3*\w,-1*\h-0.4) {0};
+
+  % Group 2: N2, N3, N4
+  \draw[thick] (0*\w,0.2) -- (6*\w,0.2);
+  \node at (3*\w,0.4) {1};
+
+  % Group 3: M1, M2, M3, M4
+  \draw[thick] (0*\w,-2*\h-0.2) -- (6*\w,-2*\h-0.2);
+  \node at (3*\w,-2*\h-0.4) {2};
+
+  % Group 4: M5, M6, M7
+  \draw[thick] (8*\w,-1*\h-0.2) -- (12*\w,-1*\h-0.2);
+  \node at (10*\w,-1*\h-0.4) {3};
+
+\end{tikzpicture}
+\end{varwidth}
+
+\end{document}

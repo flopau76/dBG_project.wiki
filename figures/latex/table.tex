@@ -1,0 +1,50 @@
+\documentclass[varwidth=30cm, border=2pt]{standalone}
+\usepackage{tikz}
+\usepackage{tikz-qtree}
+\usetikzlibrary{arrows, positioning, shapes, decorations.pathreplacing}
+\begin{document}
+
+\hspace{1pt}
+
+\begin{tikzpicture}
+  % Left table (Graph)
+  \node[inner sep=0pt] (graph-table) at (0,0) {
+    \begin{varwidth}{0.4\textwidth}
+      \raggedleft
+      \begin{tabular}{|l|l|}
+        \hline
+        \multicolumn{2}{|l|}{\textbf{Graph:}} \\ \hline
+        base & \texttt{cf BaseGraph} \\ \hline
+        left kmers & \texttt{ATG→0, GGT→1, GGA→2, CCT→3} \\ \hline
+        right kmers & \texttt{TGG→0, TCC→1, ACC→2, TAG→3} \\ \hline
+      \end{tabular}
+    \end{varwidth}
+  };
+
+  % Right table (BaseGraph)
+  \node[inner sep=0pt] (basegraph-table)at ([xshift=5cm]graph-table.east) {
+    \begin{varwidth}{0.4\textwidth}
+      \begin{tabular}{|l|l|}
+        \hline
+        \multicolumn{2}{|l|}{\textbf{BaseGraph:}} \\ \hline
+        k & \texttt{3} \\ \hline
+        stranded & \texttt{true} \\ \hline
+        sequences & \texttt{[ATGG, GGTCC, GGAACC, CCTAG]} \\ \hline
+      \end{tabular}
+    \end{varwidth}
+  };
+
+  % Brace to the left of the Graph table
+  \draw[decorate, decoration={brace, amplitude=5pt, mirror}, thick]
+    ([xshift=-0.2cm]basegraph-table.north west) --
+    ([xshift=-0.2cm]basegraph-table.south west)
+    node[midway, left=0.2cm] {};
+
+  % Arrow pointing to "cf BaseGraph"
+  \draw[->, thick, shorten >=2pt]
+    ([xshift=-0.5cm]basegraph-table.west)
+    -- ([xshift=0.1cm, yshift=0.2cm]graph-table.east)
+    node[right, black] {};
+\end{tikzpicture}
+
+\end{document}
