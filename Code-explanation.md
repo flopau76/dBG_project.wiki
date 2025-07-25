@@ -15,37 +15,53 @@ For example in the above graph, the two sequences can be described as follows:
 |-------------:|--------:|-------------:|-----------:|
 | **haplo 1:** | (0,1,3) |            0 |          2 |
 | **haplo 2:** | (0,2,3) |            1 |          0 |
-|              |         |              |            |
-
-# Path encoding
-The core of this project is to describe the paths in a memory-efficient manner. For this we tried to combine different methods, taking advantage of various specificities such as repetitions in the sequences or particular graph structures.
-
-For now, a path is described as a list of the following extensions:
-- *next nucleotide*: in {A, C, G, T}
-- *target node*: given by its integer ID in $[1, \dots, N]$
-- *repetition*: described by two integers, an offset $o$ and a length $l$
-
-A path is decoded iteratively, by reading the extensions one by one and adding the corresponding nodes.
 
 ## Extensions
-### *Next nucleotide*
-As there is a $k-1$ overlap between two adjacent nodes, it is only necessary to specify one nucleotide to obtain the next kmer, and thus the following node.
+Storing a complete list of node IDs is too costly. Instead, paths are encoded into a list of **extensions**, where each extension may code for several nodes. The encoding combines different types of extensions, trying to take advantage of various specificities, such as repetitions or particular graph structures.
 
-### *Target node*
-A node can be uniquely described by its integer ID, between 1 and N. When an extension refers to a node which is node directly adjacent to the current one, this means that the encoded sequence follows the shortest path in the graph between those two nodes.
+For now, a path is described as a list of the following extensions:
+- *Next nucleotide(n)*: Indicates the next nucleotide, and thus the next node thanks to their $k-1$ overlap.
+- *Target node(x)*: Contains the ID of a node. It does not have to be adjacent to the previous one. In this case, the sequence follows the shortest path in the graph towards the target node.
+- *Repetition(l, o)*: The $l$ next nodes are identical to the ones located at an offset of $o$ in a sliding window.
 
-### *Repetition*
-Repetitions are detected using a sliding window along the path. A repetition $(o, l)$ means that the $l$ next nodes are identical to the ones located at an offset of $o$ in the sliding window.
+Starting from the first node, the full path is reconstructed by reading the extensions one by one and extending it with the corresponding nodes. The figure below shows one possible encoding, for a given sequence. 
 
-## Encoding
-To encode a sequence present in the path, we first transformed it into a list of nodes. Then we chose the suitable extensions in a hierarchic manner. First, repetitions are detected, and kept in the encoding if they are longer than a given size. Then we use graph traversal algorithm to look for interesting sequence chunks, which follow the shortest path in the graph. Finally, all remaining nodes are encoded using the next nucleotide.
+![extensions](figures/extensions.png)
 
-For now, all sequences are encoded independently. To benefit from the pangenomes, encoding of multiple sequences with respect to each other is under work.
+# Encoding
+The encoding of a path into a list of extensions is not unique. Finding the most memory-compact representation is probably a NP-hard optimization problem. 
 
-# Serialization
-Once a path is encoded, the list of extensions is serialized into a binary format and saved to a file. For this, it is divided into patches composed of only one extension type. Each patch is stored as follows:
-- the first byte describes the content of the path, with two bits for the type of extensions (*next nucleotide*, *target node* or *repetition*) and 6 bits for their number
-- the following bytes describe the actual extensions:
-  - *next nucleotide*: 2 bits per nucleotide, with padding if needed to fill the last byte
-  - *target node*: variant integer encoding, using one byte if ID < $2^7$, 2 bytes if < $2^{14}$, 3 bytes if <$2^{21}$, ...
-  - *repetition*: a byte for the offset and a variant integer encoding for the number of repeated nodes
+## Encoding efficiency
+
+To solve this, a first heuristic is to look at the average **encoding efficiency** of the different extensions. Indeed, each type of extension has a cost, depending on the data it contains, and codes for a various number of nodes. This is summarized below.
+
+|                 |                encoded data               |    encoding cost (bits)   | encoded nodes |
+|:---------------:|:-----------------------------------------:|:-------------------------:|:-------------:|
+| next nucleotide |           $`n \in \{A,C,G,T\}`$           |             2             |       1       |
+|   target node   |             $1 \leq x \leq N$             |        $\log_2(N)$        |       ?       |
+|    repetition   | $1 \leq l$<br>$1 \leq o \leq$ window_size | $\log_2$(window_size) + ? |      $l$      |
+
+For a given extension, its **encoding efficiency** (in bits/node) is the encoding cost divided by the number of encoded nodes.
+
+Extension of type *next nucleotide* always cost 2 bits per node. For the other, it depends on the length of the repetition or the distance to the target node. It also depends on the serialization format, i.e. on how the extension is converted into bits.
+
+### Serialization
+The encoding cost depends on the serialization format:
+- without node reordering, $x$ is uniformly distributed in $[1,...N]$. This takes $\log_2(N)$ bits to encode with fixed-length encoding (which corresponds to the minimal according to the entropy in information theory).
+- $l$ follows an exponential distribution. A variable-length encoding is thus better suited, as smaller, more frequent values take up less bits.
+
+The above corresponds to the cost of the raw data, for a single extension type. To combine extensions of different types, each extension (or patch of consecutive extensions of a same type) needs a header between 1 and 3 indicating its type.
+
+## Greedy encoding
+This encoder transforms a path into a list of extensions, based on two thresholds: the minimum *repetition* length and the minimum distance for a *target node*.
+
+The encoder goes through the sequence twice. During the first pass, it looks for repetitions within a sliding window. If they are long enough, they are kept in the encoding. On the second pass, the remaining parts are divided into as few target nodes as possible. If a target node is distant enough from the previous one, it is kept. Otherwise, everything in between is encoded using next nucleotides.
+
+For this to work properly, the two thresholds should correspond to twice the encoding cost of the respective extensions (for example $2 \log_2(N)$ for the minimal distance of a *target node*). In that way, extensions which meet the threshold have an encoding efficiency lower than 2 bits/node.
+
+![greedy-encoding](figures/greedy-encoding.png)
+The above figure shows the result of a greedy encoding, for both thresholds at 2 and a window size of 4. First, the *repetitions* are detected, in blue. Then the remaining parts are described using *target nodes*, in green. Finally, all *target nodes* encoding less than 2 nodes are replaced by *next nucleotides*, in orange.
+
+We can notice that the resulting encoding is not necessary the most efficient. In particular, the encoder favors repetitions, as they are faster to encode and decode. In this case, using *repeat(-4x2)* results in three extensions, when a single *target node* would have been enough.
+
+Further, even in a compacted graph, maximal unitigs can have an in or out degree of one. That is for example the case of the node 3. This property was not exploited at all yet, so *nucleo(A)* was needlessly specified after *node(3)*. It will have an even greater importance in non compacted graphs, which will probably be used in cases of dynamic encoding enabling the addition of sequences to the graph.
