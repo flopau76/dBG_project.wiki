@@ -64,4 +64,4 @@ The above figure shows the result of a greedy encoding, for both thresholds at 2
 
 We can notice that the resulting encoding is not necessary the most efficient. In particular, the encoder favors repetitions, as they are faster to encode and decode. In this case, using *repeat(-4x2)* results in three extensions, when a single *target node* would have been enough.
 
-Further, even in a compacted graph, maximal unitigs can have an in or out degree of one. That is for example the case of the node 3. This property was not exploited at all yet, so *nucleo(A)* was needlessly specified after *node(3)*. It will have an even greater importance in non compacted graphs, which will probably be used in cases of dynamic encoding enabling the addition of sequences to the graph.
+Further, even in a compacted graph, maximal unitigs can have an in or out degree of one. That is for example the case of the node 3. This property was not exploited at all yet, so *nucleo(A)* was needlessly specified after *node(3)*.

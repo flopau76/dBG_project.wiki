@@ -33,10 +33,10 @@ It works, in a reasonable amount of time and results in an output reasonably sma
 - Selection of the extensions based on the number of nodes they encode and on a fixed threshold -> Better to use the effective encoding efficiency (in bits/ node) of the extensions. That means a coupling of the encoding (node ID list -> extension list) and the serialization (extension list -> binary file). Or at least, automatically fine tune the thresholds.
 - The encoding and decoding directed only from left to right. This is perfectly arbitrary.
 - Not possible to decode only part of a sequence -> Necessity to add an index (beware: only *target nodes* give an absolute position in the graph, and *repetitions* might cause problems)
-- The detection of optimal *target nodes* is quite tedious
+- The detection of optimal *target nodes* is quite tedious, takes some time and does not result in a big memory gain.
 
 ## Multiple genomes encoding
-That is the whole purpose of doing pangenomics, and should lead to big memory improvements. Several solutions are imaginable.
+This was not done yet. However, it is the whole purpose of doing pangenomics, and should lead to big memory improvements. Several solutions are imaginable.
 
 ### Reference to another genome
 Similarly to the *repetition* extension, which concerns only "intra-genome" repetitions, one can think of an "inter-genome" repetition, described by a tuple (genome index, genome position, repetition length).
@@ -59,5 +59,8 @@ Advantages:
 Drawbacks:
 - bla
 - bla
+
+### in both cases:
+How to choose which sequences are stored directly and which are stored as a reference
 
 ## Dynamic encoding
