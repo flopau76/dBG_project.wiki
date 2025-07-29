@@ -23,44 +23,54 @@ The provided solutions can be evaluated on multiple aspects:
   - ...
 
 # Summary
-1. [**Utilization**](Utilization.md): to use it yourself
-2. [**Code explanation**](Code-explanation.md): to understand how the encoding currently works
-3. [**Experiments**](Experiments.md): to see the performances of the encoding in some tests
+1. [**Code explanation**](https://github.com/flopau76/dBG_project/wiki/Code-explanation): to understand how the encoding currently works
+2. [**Experiments**](https://github.com/flopau76/dBG_project/wiki/Experiments): to see the performances of the encoding in some tests
 
 # Feedback
 ## Greedy encoding
 It works, in a reasonable amount of time and results in an output reasonably small. But:
-- Selection of the extensions based on the number of nodes they encode and on a fixed threshold -> Better to use the effective encoding efficiency (in bits/ node) of the extensions. That means a coupling of the encoding (node ID list -> extension list) and the serialization (extension list -> binary file). Or at least, automatically fine tune the thresholds.
-- The encoding and decoding directed only from left to right. This is perfectly arbitrary.
-- Not possible to decode only part of a sequence -> Necessity to add an index (beware: only *target nodes* give an absolute position in the graph, and *repetitions* might cause problems)
-- The detection of optimal *target nodes* is quite tedious, takes some time and does not result in a big memory gain.
+- It is impossible to decode only parts of a sequence -> Necessity to add an index.
+- The result is not optimal: the selection of the extensions is based on the number of nodes they encode and on a fixed threshold -> Better to use the effective encoding efficiency (in bits/node) of each extension. That means a coupling of the encoding (node ID list -> extension list) and the serialization (extension list -> binary file). Or at least, fine tune the thresholds.
+- The detection of optimal *target nodes* is quite tedious, takes some time (encoding and decoding) and does not result in a big memory gain.
+- The current format of *repetition* is ill-suited: too small sliding window + will probably become redundant when looking at repetitions across genomes
+- The encoding and decoding is directed from left to right. This is perfectly arbitrary.
 
 ## Multiple genomes encoding
-This was not done yet. However, it is the whole purpose of doing pangenomics, and should lead to big memory improvements. Several solutions are imaginable.
+This was not done yet. However, it is the whole purpose of doing pangenomics and should be developed actively. At least two solutions are imaginable.
 
 ### Reference to another genome
-Similarly to the *repetition* extension, which concerns only "intra-genome" repetitions, one can think of an "inter-genome" repetition, described by a tuple (genome index, genome position, repetition length).
+Similarly to the current *repetition* extension, which concerns only "intra-genome" repetitions, one can think of an "inter-genome" repetition, described by a tuple (genome index, genome position, repetition length).
 
-Advantages:
-- bla
-- bla
+**How to**: When encoding a sequence, look if it is already present in the available data. If yes, replace it with its reference.
 
-Drawbacks:
-- bla
-- bla
+Particularities:
+- Might be hard to decode: 
+  - Requires decoding parts of other sequences
+  - Possibility to have nested references ?
+  - How does it behave with the other extensions types ? For example, can the reference point to a segment in the middle of another extension ?
+- Should there be an ordering of the genomes, such that a genome can only refer to ones encoded earlier ?
+  - In this case, does the ordering really matter ? (A refers to B <=> B refers to A)
+  - Otherwise: Harder to implement ? Is there really a memory gain ?
+- Easy to formalize: compare the cost of the encoding vs the cost of a reference
 
 ### Reference to a dictionary of common sequences
-Description: blabla
+Use a dictionary of common sequences. Replace all the occurrences of those sequences in the genomes by a reference to the dictionary.
 
-Advantages:
-- bla
-- bla
-
-Drawbacks:
-- bla
-- bla
-
-### in both cases:
-How to choose which sequences are stored directly and which are stored as a reference
+Particularities:
+- Requires an external structure -> harder to formalize and estimate the memory gain
+- Easier to decode
+- How to choose which sequences are stored in the dictionary ?
+- May pose problems when trying a dynamic encoding: should the dictionary be dynamic as well ? In this case, adding an item to it could imply reiterating over all already encoded genomes to replace this item.
 
 ## Dynamic encoding
+Having a dynamic de Bruijn graph –allowing to add new sequences without recomputing everything– is already a challenge per se. The adaptation of sequence-encoding paths will highly depend on the underlying kmer set.
+
+First, the encoding will have to work on kmers instead of unitigs. Only necessary adaptation: when adding a node, check if it has more than one neighbor. If it has only one, no need to use an extension to specify the following node (this should already be done with compacted graphs, as some nodes still have only one neighbor).
+
+In case adding new kmers to the set does not change the index of the old ones, we still have one problem: old kmers may gain new edges. As such, a path which was unambiguous (because going through a kmer with only one neighbor) may become ambiguous. How to solve this ?
+- Add an extension specifying which edge to take -> needs to iterate through all already encoded paths to detect the ambiguities ?
+- Identify the new kmers. Old paths are not allowed to use them. This can be done easily if the new kmers are "appended at the end" and have a greater index than the old ones.
+
+In case the index of the old kmers changes, it is not possible to specify kmers by their index anymore.
+- Drop the *target node* extension. Only encode paths by specifying the start node, which edges to take in case of ambiguity and some repetitions
+- Specify a kmer directly instead of its index
